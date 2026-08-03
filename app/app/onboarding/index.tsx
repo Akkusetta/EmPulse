@@ -1,0 +1,18 @@
+import { Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { useTheme } from "@/context/ThemeContext";
+
+export default function OnboardingScreen() {
+  const { theme } = useTheme();
+  return (
+    <SafeAreaView className="flex-1 items-center justify-center px-8" style={{ backgroundColor: theme.background }}>
+      <Text className="text-2xl font-bold" style={{ color: theme.text }}>
+        Welcome to EmPulse
+      </Text>
+      <Text className="mt-2 text-center text-sm" style={{ color: theme.textSecondary }}>
+        Your emotional pulse, one check-in at a time.
+      </Text>
+    </SafeAreaView>
+  );
+}
