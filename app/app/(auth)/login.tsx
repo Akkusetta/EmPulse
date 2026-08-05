@@ -53,7 +53,7 @@ export default function LoginScreen() {
     >
       <SafeAreaView className="flex-1 justify-center px-6">
         <Text className="text-3xl font-bold" style={{ color: theme.text }}>
-          Welcome back
+          Welcome to Empulse!
         </Text>
         <Text className="mt-2 mb-8 text-sm" style={{ color: theme.textSecondary }}>
           Log in to continue your streak.
