@@ -1,10 +1,12 @@
-import { Text } from "react-native";
+import { Text, Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { useTheme } from "@/context/ThemeContext";
+import { useAuth } from "@/context/AuthContext";
 
 export default function ProfileScreen() {
   const { theme } = useTheme();
+  const { user, signOut } = useAuth();
 
   return (
     <SafeAreaView
@@ -14,12 +16,19 @@ export default function ProfileScreen() {
       <Text className="text-2xl font-bold" style={{ color: theme.text }}>
         Profile
       </Text>
-      <Text
-        className="mt-2 text-center text-sm"
-        style={{ color: theme.textSecondary }}
+      {user?.email && (
+        <Text className="mt-2 text-center text-sm" style={{ color: theme.textSecondary }}>
+          Signed in as {user.email}
+        </Text>
+      )}
+
+      <Pressable
+        onPress={signOut}
+        className="mt-8 items-center rounded-xl px-6 py-3"
+        style={{ backgroundColor: theme.error }}
       >
-        This screen is coming soon as part of the next EmPulse build phase.
-      </Text>
+        <Text className="text-base font-semibold text-white">Sign out</Text>
+      </Pressable>
     </SafeAreaView>
   );
 }
