@@ -87,8 +87,15 @@ export default function SignupScreen() {
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
-              className="mb-1 rounded-xl border px-4 py-3 text-base"
-              style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.surface }}
+              className="mb-1 rounded-xl border text-base"
+              style={{
+                borderColor: theme.border,
+                color: theme.text,
+                backgroundColor: theme.surface,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderWidth: 1,
+              }}
             />
           )}
         />
@@ -114,8 +121,15 @@ export default function SignupScreen() {
               autoCapitalize="none"
               autoComplete="password-new"
               secureTextEntry
-              className="mb-1 rounded-xl border px-4 py-3 text-base"
-              style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.surface }}
+              className="mb-1 rounded-xl border text-base"
+              style={{
+                borderColor: theme.border,
+                color: theme.text,
+                backgroundColor: theme.surface,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderWidth: 1,
+              }}
             />
           )}
         />
@@ -140,8 +154,15 @@ export default function SignupScreen() {
               placeholderTextColor={theme.textSecondary}
               autoCapitalize="none"
               secureTextEntry
-              className="mb-1 rounded-xl border px-4 py-3 text-base"
-              style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.surface }}
+              className="mb-1 rounded-xl border text-base"
+              style={{
+                borderColor: theme.border,
+                color: theme.text,
+                backgroundColor: theme.surface,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderWidth: 1,
+              }}
             />
           )}
         />

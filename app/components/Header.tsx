@@ -1,5 +1,4 @@
 import { View, Text, Pressable } from "react-native";
-import { Bell } from "lucide-react-native";
 import { router } from "expo-router";
 
 import { useTheme } from "@/context/ThemeContext";
@@ -7,7 +6,6 @@ import Avatar from "@/components/Avatar";
 
 type HeaderProps = {
   userName: string;
-  hasUnreadNotifications?: boolean;
 };
 
 function getGreeting() {
@@ -26,7 +24,7 @@ function getFormattedDate() {
   });
 }
 
-export default function Header({ userName, hasUnreadNotifications = true }: HeaderProps) {
+export default function Header({ userName }: HeaderProps) {
   const { theme } = useTheme();
 
   return (
@@ -43,19 +41,6 @@ export default function Header({ userName, hasUnreadNotifications = true }: Head
         </View>
 
         <View className="flex-row items-center gap-3">
-          <Pressable
-            onPress={() => router.push("/(tabs)/profile")}
-            className="rounded-full bg-white dark:bg-slate-800 p-3 shadow-sm"
-          >
-            <Bell size={20} color={theme.text} />
-            {hasUnreadNotifications && (
-              <View
-                className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full border-2"
-                style={{ backgroundColor: theme.secondary, borderColor: theme.background }}
-              />
-            )}
-          </Pressable>
-
           <Pressable onPress={() => router.push("/(tabs)/profile")}>
             <Avatar name={userName} size={44} />
           </Pressable>

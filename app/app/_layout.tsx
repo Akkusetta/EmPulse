@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as SplashScreen from "expo-splash-screen";
@@ -9,30 +9,108 @@ import "../global.css";
 
 import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
+import { hasAcceptedCurrentConsent, getLocalConsent } from "@/lib/consentstorage";
+import { hasSeenWelcome } from "@/lib/onboardingStorage";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /**
- * Redirects between the (auth) group and the rest of the app based on
- * session state. Runs on every route change so it also catches sign-out
- * happening while the user is deep in the app.
+ * Full gate sequence: consent (on-device, pre-auth) -> auth (login/signup)
+ * -> PANAS survey (baseline or a due retest) -> the rest of the app.
+ * Runs on every route change so it also catches sign-out mid-session and
+ * a retest becoming due mid-session.
  */
 function useProtectedRoute() {
   const { session, initializing } = useAuth();
   const segments = useSegments();
   const router = useRouter();
+  const [panasDue, setPanasDue] = useState(false);
+  const [checkedPanasFetched, setCheckedPanasFetched] = useState(false);
+  const checkedPanas = initializing || !session || checkedPanasFetched;
+  const currentSegment = segments[0] as string | undefined;
+
+  // Once a session exists, make sure their locally-recorded consent is
+  // synced onto their profile row (covers both signup and Google login,
+  // and is a harmless no-op if it's already synced).
+  useEffect(() => {
+    if (initializing || !session) return;
+
+    const local = getLocalConsent();
+    if (!local) return;
+
+    supabase
+      .from("profiles")
+      .select("consent_accepted_at, consent_version")
+      .eq("id", session.user.id)
+      .single()
+      .then(({ data }) => {
+        if (data && !data.consent_accepted_at) {
+          supabase
+            .from("profiles")
+            .update({
+              consent_version: local.version,
+              consent_accepted_at: local.acceptedAt,
+            })
+            .eq("id", session.user.id)
+            .then(() => {});
+        }
+      });
+  }, [session, initializing]);
 
   useEffect(() => {
-    if (initializing) return;
-
-    const inAuthGroup = segments[0] === "(auth)";
-
-    if (!session && !inAuthGroup) {
-      router.replace("/(auth)/login");
-    } else if (session && inAuthGroup) {
-      router.replace("/(tabs)/home");
+    if (initializing || !session) {
+      return;
     }
-  }, [session, initializing, segments, router]);
+
+    let cancelled = false;
+
+    const fetchPanasStatus = async () => {
+      setCheckedPanasFetched(false);
+      const { data } = await supabase
+        .from("profiles")
+        .select("baseline_completed_at, next_retest_due_at")
+        .eq("id", session.user.id)
+        .single();
+
+      if (cancelled) return;
+
+      const due =
+        !data?.baseline_completed_at ||
+        (!!data?.next_retest_due_at && new Date(data.next_retest_due_at) <= new Date());
+      setPanasDue(due);
+      setCheckedPanasFetched(true);
+    };
+
+    fetchPanasStatus();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session, initializing, currentSegment]);
+
+  useEffect(() => {
+    if (initializing || !checkedPanas) return;
+
+    const inWelcomeGroup = currentSegment === "welcome";
+    const inConsentGroup = currentSegment === "consent";
+    const inAuthGroup = currentSegment === "(auth)";
+    const inPanasGroup = currentSegment === "panas";
+    const consented = hasAcceptedCurrentConsent();
+    const seenWelcome = hasSeenWelcome();
+
+    if (!seenWelcome && !inWelcomeGroup) {
+      router.replace("/welcome");
+    } else if (!session && !consented && !inConsentGroup && seenWelcome) {
+      router.replace("/consent");
+    } else if (!session && consented && (inConsentGroup || inWelcomeGroup || !inAuthGroup)) {
+      router.replace("/(auth)/login");
+    } else if (session && (inWelcomeGroup || inConsentGroup || inAuthGroup)) {
+      router.replace(panasDue ? "/panas" : "/(tabs)/home");
+    } else if (session && panasDue && !inPanasGroup) {
+      router.replace("/panas");
+    }
+  }, [session, initializing, checkedPanas, panasDue, currentSegment, router]);
 }
 
 function RootStack() {

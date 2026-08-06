@@ -53,7 +53,7 @@ export default function LoginScreen() {
     >
       <SafeAreaView className="flex-1 justify-center px-6">
         <Text className="text-3xl font-bold" style={{ color: theme.text }}>
-          Welcome to Empulse!
+          Welcome back
         </Text>
         <Text className="mt-2 mb-8 text-sm" style={{ color: theme.textSecondary }}>
           Log in to continue your streak.
@@ -75,8 +75,15 @@ export default function LoginScreen() {
               autoCapitalize="none"
               autoComplete="email"
               keyboardType="email-address"
-              className="mb-1 rounded-xl border px-4 py-3 text-base"
-              style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.surface }}
+              className="mb-1 rounded-xl border text-base"
+              style={{
+                borderColor: theme.border,
+                color: theme.text,
+                backgroundColor: theme.surface,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderWidth: 1,
+              }}
             />
           )}
         />
@@ -102,8 +109,15 @@ export default function LoginScreen() {
               autoCapitalize="none"
               autoComplete="password"
               secureTextEntry
-              className="mb-1 rounded-xl border px-4 py-3 text-base"
-              style={{ borderColor: theme.border, color: theme.text, backgroundColor: theme.surface }}
+              className="mb-1 rounded-xl border text-base"
+              style={{
+                borderColor: theme.border,
+                color: theme.text,
+                backgroundColor: theme.surface,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderWidth: 1,
+              }}
             />
           )}
         />
