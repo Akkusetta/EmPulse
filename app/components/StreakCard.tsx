@@ -2,11 +2,14 @@ import { View, Text } from "react-native";
 import { Flame, Star, Target } from "lucide-react-native";
 
 import GradientView from "@/components/GradientView";
-import { STREAK_STATS } from "@/data/moodHistory";
 
-export default function StreakCard() {
-  const { currentStreak, longestStreak, goal } = STREAK_STATS;
+type StreakCardProps = {
+  currentStreak: number;
+  longestStreak: number;
+  goal: number;
+};
 
+export default function StreakCard({ currentStreak, longestStreak, goal }: StreakCardProps) {
   return (
     <GradientView
       colors={["#FFE0B2", "#FFCC80"]}
@@ -20,13 +23,15 @@ export default function StreakCard() {
 
         <View className="ml-4 flex-1">
           <Text className="text-sm font-semibold text-orange-700">
-            You&apos;re on a roll!
+            {currentStreak > 0 ? "You're on a roll!" : "Start your streak today"}
           </Text>
           <Text className="mt-0.5 text-2xl font-bold text-slate-900">
-            {currentStreak} Day Streak
+            {currentStreak} Day{currentStreak === 1 ? "" : "s"} Streak
           </Text>
           <Text className="mt-1 text-[13px] leading-4 text-slate-700">
-            You&apos;ve shown up for yourself for {currentStreak} days.
+            {currentStreak > 0
+              ? `You've shown up for yourself for ${currentStreak} days.`
+              : "Check in today to get started."}
           </Text>
         </View>
 

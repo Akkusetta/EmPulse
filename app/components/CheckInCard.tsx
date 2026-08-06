@@ -1,11 +1,15 @@
 import { View, Text, Pressable } from "react-native";
-import { ArrowRight } from "lucide-react-native";
+import { ArrowRight, Check } from "lucide-react-native";
 import { router } from "expo-router";
 
 import GradientView from "@/components/GradientView";
 import { SpiritCharacter } from "@/components/Illustrations";
 
-export default function CheckInCard() {
+type CheckInCardProps = {
+  hasCheckedInToday: boolean;
+};
+
+export default function CheckInCard({ hasCheckedInToday }: CheckInCardProps) {
   return (
     <GradientView
       colors={["#8B5CF6", "#5B7FFF"]}
@@ -15,10 +19,12 @@ export default function CheckInCard() {
       <View className="flex-row items-center p-6">
         <View className="flex-1 pr-3">
           <Text className="text-2xl font-bold leading-8 text-white">
-            How are you{"\n"}feeling today?
+            {hasCheckedInToday ? "You've checked in\ntoday" : "How are you\nfeeling today?"}
           </Text>
           <Text className="mt-3 text-[15px] leading-5 text-white/85">
-            Take a moment to check in{"\n"}with yourself.
+            {hasCheckedInToday
+              ? "Nice work. Come back tomorrow to keep your streak going."
+              : "Take a moment to check in\nwith yourself."}
           </Text>
 
           <Pressable
@@ -26,9 +32,13 @@ export default function CheckInCard() {
             className="mt-6 flex-row items-center self-start rounded-2xl bg-white py-3.5 pl-6 pr-5 active:opacity-90"
           >
             <Text className="text-base font-semibold text-[#5B7FFF]">
-              Start Check-in
+              {hasCheckedInToday ? "Check in again" : "Start Check-in"}
             </Text>
-            <ArrowRight size={18} color="#5B7FFF" style={{ marginLeft: 8 }} />
+            {hasCheckedInToday ? (
+              <Check size={18} color="#5B7FFF" style={{ marginLeft: 8 }} />
+            ) : (
+              <ArrowRight size={18} color="#5B7FFF" style={{ marginLeft: 8 }} />
+            )}
           </Pressable>
         </View>
 

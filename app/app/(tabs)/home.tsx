@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { View, Text, ScrollView, Pressable, RefreshControl } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import Header from "@/components/Header";
 import StreakCard from "@/components/StreakCard";
@@ -12,32 +12,103 @@ import MoodChart from "@/components/MoodChart";
 import QuoteCard from "@/components/StatCard";
 
 import { useTheme } from "@/context/ThemeContext";
+import { useAuth } from "@/context/AuthContext";
+import { supabase } from "@/lib/supabase";
+import { useCheckIns } from "@/hooks/useCheckIns";
 import { EMOTIONS } from "@/data/emotions";
 import { getRecommendedIntervention } from "@/data/interventions";
-import { WEEKLY_MOOD } from "@/data/moodHistory";
 import { getQuoteForToday } from "@/data/quotes";
 
-const CURRENT_USER = "Akshat";
+const DEFAULT_GOAL_DAYS = 30;
 
 export default function HomeScreen() {
   const { theme } = useTheme();
+  const { user } = useAuth();
   const [selectedEmotionId, setSelectedEmotionId] = useState<number | null>(null);
+  const [displayName, setDisplayName] = useState<string>("");
+  const [goalDays, setGoalDays] = useState<number>(DEFAULT_GOAL_DAYS);
+
+  const {
+    currentStreak,
+    longestStreak,
+    weeklyMood,
+    hasCheckedInToday,
+    loading,
+    refresh,
+  } = useCheckIns(user?.id);
 
   const intervention = useMemo(() => getRecommendedIntervention(), []);
   const quote = useMemo(() => getQuoteForToday(), []);
+
+  const loadProfile = useCallback(async () => {
+    if (!user) return;
+    const { data } = await supabase
+      .from("profiles")
+      .select("display_name, email, retest_interval_days")
+      .eq("id", user.id)
+      .single();
+
+    if (data) {
+      setDisplayName(data.display_name || data.email?.split("@")[0] || "there");
+      setGoalDays(data.retest_interval_days ?? DEFAULT_GOAL_DAYS);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    let ignore = false;
+
+    (async () => {
+      if (!user) return;
+      const { data } = await supabase
+        .from("profiles")
+        .select("display_name, email, retest_interval_days")
+        .eq("id", user.id)
+        .single();
+
+      if (ignore || !data) return;
+      setDisplayName(data.display_name || data.email?.split("@")[0] || "there");
+      setGoalDays(data.retest_interval_days ?? DEFAULT_GOAL_DAYS);
+    })();
+
+    return () => {
+      ignore = true;
+    };
+  }, [user]);
+
+  // Refresh check-ins whenever the screen regains focus, so submitting a
+  // check-in and navigating back immediately updates the streak/chart.
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
 
   return (
     <SafeAreaView className="flex-1" style={{ backgroundColor: theme.background }} edges={["top"]}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 140 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => {
+              refresh();
+              loadProfile();
+            }}
+            tintColor={theme.primary}
+          />
+        }
       >
         <View className="mx-auto w-full max-w-3xl">
-          <Header userName={CURRENT_USER} />
+          <Header userName={displayName || "there"} />
 
-          <StreakCard />
+          <StreakCard
+            currentStreak={currentStreak}
+            longestStreak={longestStreak}
+            goal={goalDays}
+          />
 
-          <CheckInCard />
+          <CheckInCard hasCheckedInToday={hasCheckedInToday} />
 
           {/* Quick mood selection */}
           <View className="mt-7 flex-row items-center justify-between px-6">
@@ -88,13 +159,13 @@ export default function HomeScreen() {
             <ExerciseCard intervention={intervention} />
           </View>
 
-          {/* Weekly mood + daily quote */}
+          {/* Weekly mood (real, from check_ins) + daily quote */}
           <View className="mt-7 flex-row gap-3 px-6">
             <View className="flex-1 rounded-3xl bg-white dark:bg-slate-800 p-4 shadow-sm shadow-slate-900/5">
               <Text className="mb-1 text-sm font-bold" style={{ color: theme.text }}>
                 This Week&apos;s Mood
               </Text>
-              <MoodChart data={WEEKLY_MOOD} compact width={150} height={110} />
+              <MoodChart data={weeklyMood} compact width={150} height={110} />
             </View>
 
             <QuoteCard quote={quote} />
