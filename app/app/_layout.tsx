@@ -96,12 +96,23 @@ function useProtectedRoute() {
     const inConsentGroup = currentSegment === "consent";
     const inAuthGroup = currentSegment === "(auth)";
     const inPanasGroup = currentSegment === "panas";
+    const inAuthCallback = currentSegment === "auth";
     const consented = hasAcceptedCurrentConsent();
     const seenWelcome = hasSeenWelcome();
+
+    if (inAuthCallback) {
+      // Let app/auth/callback.tsx finish exchanging the OAuth tokens for a
+      // session before any of the gates below get a say — otherwise this
+      // effect races the callback screen and bounces the user to login
+      // mid-exchange.
+      return;
+    }
 
     if (!seenWelcome && !inWelcomeGroup) {
       router.replace("/welcome");
     } else if (!session && !consented && !inConsentGroup && seenWelcome) {
+      // Nobody without an account gets past consent, no matter what
+      // screen they try to land on.
       router.replace("/consent");
     } else if (!session && consented && (inConsentGroup || inWelcomeGroup || !inAuthGroup)) {
       router.replace("/(auth)/login");
