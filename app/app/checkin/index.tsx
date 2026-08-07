@@ -53,6 +53,7 @@ export default function CheckInScreen() {
         data={EMOTIONS}
         keyExtractor={(item) => item.id.toString()}
         numColumns={2}
+        extraData={selectedEmotion}
         contentContainerStyle={{ padding: 16, paddingBottom: 120 }}
         renderItem={({ item }) => (
           <EmotionCard
