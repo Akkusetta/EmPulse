@@ -10,7 +10,7 @@ import "../global.css";
 import { ThemeProvider, useTheme } from "@/context/ThemeContext";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { hasAcceptedCurrentConsent, getLocalConsent } from "@/lib/consentstorage";
+import { hasAcceptedCurrentConsent, getLocalConsent } from "@/lib/consentStorage";
 import { hasSeenWelcome } from "@/lib/onboardingStorage";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -43,7 +43,7 @@ function useProtectedRoute() {
       .from("profiles")
       .select("consent_accepted_at, consent_version")
       .eq("id", session.user.id)
-      .single()
+      .maybeSingle()
       .then(({ data }) => {
         if (data && !data.consent_accepted_at) {
           supabase
@@ -67,13 +67,20 @@ function useProtectedRoute() {
 
     const fetchPanasStatus = async () => {
       setCheckedPanasFetched(false);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("profiles")
         .select("baseline_completed_at, next_retest_due_at")
         .eq("id", session.user.id)
-        .single();
+        .maybeSingle();
 
       if (cancelled) return;
+
+      if (error) {
+        console.warn("PANAS due-check failed, defaulting to not due:", error.message);
+        setPanasDue(false);
+        setCheckedPanasFetched(true);
+        return;
+      }
 
       const due =
         !data?.baseline_completed_at ||
@@ -96,7 +103,7 @@ function useProtectedRoute() {
     const inConsentGroup = currentSegment === "consent";
     const inAuthGroup = currentSegment === "(auth)";
     const inPanasGroup = currentSegment === "panas";
-    const inAuthCallback = currentSegment === "auth";
+    const inAuthCallback = currentSegment === "callback";
     const consented = hasAcceptedCurrentConsent();
     const seenWelcome = hasSeenWelcome();
 

@@ -8,7 +8,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { supabase } from "@/lib/supabase";
 
 /**
- * Fallback landing spot for the Google OAuth redirect (empulse://auth/callback).
+ * Fallback landing spot for the Google OAuth redirect (empulse://callback).
  * Normally WebBrowser.openAuthSessionAsync in AuthContext intercepts this
  * redirect before the OS ever hands it to the app as a deep link — but on
  * some Android configurations the OS opens the app here anyway. This screen
@@ -23,21 +23,10 @@ export default function AuthCallbackScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    let handled = false;
 
-    const finish = async () => {
-      // If a session already exists (AuthContext's own handler beat us to
-      // it), there's nothing left to do — just move on.
-      const { data: existing } = await supabase.auth.getSession();
-      if (existing.session) {
-        router.replace("/");
-        return;
-      }
-
-      const url = await Linking.getInitialURL();
-      if (!url) {
-        if (!cancelled) setError("No redirect data received.");
-        return;
-      }
+    const processUrl = async (url: string | null) => {
+      if (!url || handled || cancelled) return;
 
       const hashIndex = url.indexOf("#");
       if (hashIndex === -1) {
@@ -55,6 +44,7 @@ export default function AuthCallbackScreen() {
         return;
       }
 
+      handled = true;
       const { error: sessionError } = await supabase.auth.setSession({
         access_token,
         refresh_token,
@@ -69,10 +59,41 @@ export default function AuthCallbackScreen() {
       }
     };
 
+    const finish = async () => {
+      // If a session already exists (AuthContext's own handler beat us to
+      // it), there's nothing left to do — just move on.
+      const { data: existing } = await supabase.auth.getSession();
+      if (existing.session) {
+        router.replace("/");
+        return;
+      }
+
+      // Case 1: app was fully relaunched by this deep link (cold start).
+      const initialUrl = await Linking.getInitialURL();
+      if (initialUrl) {
+        await processUrl(initialUrl);
+      }
+    };
+
+    // Case 2: app was already running and got resumed by this deep link —
+    // this is the common case for WebBrowser.openAuthSessionAsync, since it
+    // backgrounds rather than fully closes the app.
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      processUrl(url);
+    });
+
     finish();
+
+    const timeout = setTimeout(() => {
+      if (!handled && !cancelled) {
+        setError("Didn't receive sign-in data. Please try again.");
+      }
+    }, 8000);
 
     return () => {
       cancelled = true;
+      clearTimeout(timeout);
+      subscription.remove();
     };
   }, [router]);
 

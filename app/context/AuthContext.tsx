@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signInWithGoogle: AuthContextType["signInWithGoogle"] = async () => {
-    const redirectTo = Linking.createURL("auth/callback");
+    const redirectTo = Linking.createURL("callback");
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",

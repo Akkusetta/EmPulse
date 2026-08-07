@@ -42,7 +42,7 @@ export default function PanasSurveyScreen() {
       .from("profiles")
       .select("retest_wave, retest_interval_days")
       .eq("id", user.id)
-      .single();
+      .maybeSingle();
 
     if (profileError) {
       setSubmitting(false);

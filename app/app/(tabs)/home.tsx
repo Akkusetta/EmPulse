@@ -54,7 +54,7 @@ export default function HomeScreen() {
     }
   }, [user]);
 
-  useEffect(() => {
+useEffect(() => {
     let ignore = false;
 
     (async () => {
@@ -63,7 +63,7 @@ export default function HomeScreen() {
         .from("profiles")
         .select("display_name, email, retest_interval_days")
         .eq("id", user.id)
-        .single();
+        .maybeSingle();
 
       if (ignore || !data) return;
       setDisplayName(data.display_name || data.email?.split("@")[0] || "there");

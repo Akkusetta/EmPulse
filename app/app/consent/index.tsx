@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 
 import { useTheme } from "@/context/ThemeContext";
 import { CONSENT_TITLE, CONSENT_BODY } from "@/constants/consent";
-import { recordLocalConsent } from "@/lib/consentstorage";
+import { recordLocalConsent } from "@/lib/consentStorage";
 
 export default function ConsentScreen() {
   const { theme } = useTheme();
