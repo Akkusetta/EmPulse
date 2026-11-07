@@ -56,26 +56,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInWithGoogle: AuthContextType["signInWithGoogle"] = async () => {
     const redirectTo = Linking.createURL("callback");
+    console.log("[GoogleAuth] redirectTo:", redirectTo);
 
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo, skipBrowserRedirect: true },
     });
 
-    if (error) return { error: error.message };
-    if (!data?.url) return { error: "No OAuth URL returned from Supabase." };
+    if (error) {
+      console.log("[GoogleAuth] signInWithOAuth error:", error.message);
+      return { error: error.message };
+    }
+    if (!data?.url) {
+      console.log("[GoogleAuth] no data.url returned");
+      return { error: "No OAuth URL returned from Supabase." };
+    }
+    console.log("[GoogleAuth] opening browser session at:", data.url);
 
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    console.log("[GoogleAuth] browser session result:", result.type, "url" in result ? result.url : "(no url)");
 
     if (result.type !== "success" || !result.url) {
       return { error: result.type === "cancel" ? null : "Google sign-in was not completed." };
     }
 
     const { params, errorCode } = QueryParams.getQueryParams(result.url);
+    console.log("[GoogleAuth] parsed params:", Object.keys(params), "errorCode:", errorCode);
     if (errorCode) return { error: errorCode };
 
     const { access_token, refresh_token } = params;
     if (!access_token || !refresh_token) {
+      console.log("[GoogleAuth] missing tokens in parsed params");
       return { error: "No session tokens returned from Google sign-in." };
     }
 

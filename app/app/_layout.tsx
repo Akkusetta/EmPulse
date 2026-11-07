@@ -12,12 +12,27 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { hasAcceptedCurrentConsent, getLocalConsent } from "@/lib/consentStorage";
 import { hasSeenWelcome } from "@/lib/onboardingStorage";
+import { RESEARCH_FLOW_IN_APP } from "@/constants/studyFlow";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// profiles.wave_step: which assessment the participant is currently on.
+// null means nothing is due right now.
+type WaveStep = "info" | "k10" | "who5" | "panas" | null;
+
 /**
- * Full gate sequence: consent (on-device, pre-auth) -> auth (login/signup)
- * -> PANAS survey (baseline or a due retest) -> the rest of the app.
+ * While RESEARCH_FLOW_IN_APP is false (the current setting) the app is
+ * check-in only: Welcome -> Signup/Login -> the app. The research steps
+ * below are skipped, not removed.
+ *
+ * Full research gate sequence (RESEARCH_FLOW_IN_APP = true):
+ *   Welcome -> Consent -> Signup/Login
+ *   -> [Information Schedule -> K10 -> WHO-5 -> PANAS] at baseline,
+ *      or [WHO-5 -> PANAS] at each scheduled retest
+ *   -> the rest of the app.
+ * Only consent happens before an account exists; it is recorded locally
+ * and synced onto the participant's profile once a session exists.
+ * Everything after login is driven by profiles.wave_step.
  * Runs on every route change so it also catches sign-out mid-session and
  * a retest becoming due mid-session.
  */
@@ -25,110 +40,135 @@ function useProtectedRoute() {
   const { session, initializing } = useAuth();
   const segments = useSegments();
   const router = useRouter();
-  const [panasDue, setPanasDue] = useState(false);
-  const [checkedPanasFetched, setCheckedPanasFetched] = useState(false);
-  const checkedPanas = initializing || !session || checkedPanasFetched;
+  const [fetchedWaveStep, setFetchedWaveStep] = useState<WaveStep>(null);
+  const [checkedStepFetched, setCheckedStepFetched] = useState(false);
+  // With the research flow off there is never an assessment step due.
+  const waveStep: WaveStep = RESEARCH_FLOW_IN_APP ? fetchedWaveStep : null;
+  const checkedStep = !RESEARCH_FLOW_IN_APP || initializing || !session || checkedStepFetched;
   const currentSegment = segments[0] as string | undefined;
 
-  // Once a session exists, make sure their locally-recorded consent is
-  // synced onto their profile row (covers both signup and Google login,
-  // and is a harmless no-op if it's already synced).
+  // Sync locally-recorded consent onto the profile once a session exists.
   useEffect(() => {
-    if (initializing || !session) return;
-
+    if (!RESEARCH_FLOW_IN_APP || initializing || !session) return;
     const local = getLocalConsent();
     if (!local) return;
 
     supabase
       .from("profiles")
-      .select("consent_accepted_at, consent_version")
+      .select("consent_accepted_at")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data }) => {
         if (data && !data.consent_accepted_at) {
           supabase
             .from("profiles")
-            .update({
-              consent_version: local.version,
-              consent_accepted_at: local.acceptedAt,
-            })
+            .update({ consent_version: local.version, consent_accepted_at: local.acceptedAt })
             .eq("id", session.user.id)
             .then(() => {});
         }
       });
   }, [session, initializing]);
 
+  // Figure out which assessment step (if any) is currently due.
   useEffect(() => {
-    if (initializing || !session) {
-      return;
-    }
+    if (!RESEARCH_FLOW_IN_APP || initializing || !session) return;
 
     let cancelled = false;
 
-    const fetchPanasStatus = async () => {
-      setCheckedPanasFetched(false);
+    const fetchStatus = async () => {
+      setCheckedStepFetched(false);
       const { data, error } = await supabase
         .from("profiles")
-        .select("baseline_completed_at, next_retest_due_at")
+        .select("wave_step, next_retest_due_at")
         .eq("id", session.user.id)
         .maybeSingle();
 
       if (cancelled) return;
 
       if (error) {
-        console.warn("PANAS due-check failed, defaulting to not due:", error.message);
-        setPanasDue(false);
-        setCheckedPanasFetched(true);
+        console.warn("Assessment status check failed, defaulting to none due:", error.message);
+        setFetchedWaveStep(null);
+        setCheckedStepFetched(true);
         return;
       }
 
-      const due =
-        !data?.baseline_completed_at ||
-        (!!data?.next_retest_due_at && new Date(data.next_retest_due_at) <= new Date());
-      setPanasDue(due);
-      setCheckedPanasFetched(true);
+      let step = (data?.wave_step ?? null) as WaveStep;
+
+      // If the current wave is fully complete (wave_step is null) but a
+      // retest has become due, start the new wave at WHO-5 (the Information
+      // Schedule and K10 only run at baseline) before routing.
+      if (step === null && data?.next_retest_due_at && new Date(data.next_retest_due_at) <= new Date()) {
+        step = "who5";
+        const { error: transitionError } = await supabase
+          .from("profiles")
+          .update({ wave_step: "who5" })
+          .eq("id", session.user.id);
+        if (transitionError) {
+          console.warn("Failed to start new retest wave:", transitionError.message);
+          step = null;
+        }
+      }
+
+      if (cancelled) return;
+      setFetchedWaveStep(step);
+      setCheckedStepFetched(true);
     };
 
-    fetchPanasStatus();
-
+    fetchStatus();
     return () => {
       cancelled = true;
     };
   }, [session, initializing, currentSegment]);
 
   useEffect(() => {
-    if (initializing || !checkedPanas) return;
+    if (initializing || !checkedStep) return;
 
     const inWelcomeGroup = currentSegment === "welcome";
     const inConsentGroup = currentSegment === "consent";
     const inAuthGroup = currentSegment === "(auth)";
-    const inPanasGroup = currentSegment === "panas";
+    const inAssessmentGroup =
+      currentSegment === "info-schedule" ||
+      currentSegment === "k10" ||
+      currentSegment === "who5" ||
+      currentSegment === "panas";
     const inAuthCallback = currentSegment === "callback";
-    const consented = hasAcceptedCurrentConsent();
+    const consented = !RESEARCH_FLOW_IN_APP || hasAcceptedCurrentConsent();
     const seenWelcome = hasSeenWelcome();
 
     if (inAuthCallback) {
-      // Let app/auth/callback.tsx finish exchanging the OAuth tokens for a
-      // session before any of the gates below get a say — otherwise this
-      // effect races the callback screen and bounces the user to login
-      // mid-exchange.
+      // Let app/callback.tsx finish exchanging the OAuth tokens for a
+      // session before any of the gates below get a say.
       return;
     }
+
+    const assessmentPath =
+      waveStep === "info" ? "/info-schedule"
+      : waveStep === "k10" ? "/k10"
+      : waveStep === "who5" ? "/who5"
+      : "/panas";
+
+    // Typed routes can lag behind newly added route folders until Expo
+    // regenerates .expo/types, so cast to keep a stale type file from
+    // blocking the build. These are fixed, known paths.
+    const goToAssessmentOrHome = () =>
+      router.replace((waveStep ? assessmentPath : "/(tabs)/home") as never);
 
     if (!seenWelcome && !inWelcomeGroup) {
       router.replace("/welcome");
     } else if (!session && !consented && !inConsentGroup && seenWelcome) {
-      // Nobody without an account gets past consent, no matter what
-      // screen they try to land on.
       router.replace("/consent");
     } else if (!session && consented && (inConsentGroup || inWelcomeGroup || !inAuthGroup)) {
       router.replace("/(auth)/login");
     } else if (session && (inWelcomeGroup || inConsentGroup || inAuthGroup)) {
-      router.replace(panasDue ? "/panas" : "/(tabs)/home");
-    } else if (session && panasDue && !inPanasGroup) {
-      router.replace("/panas");
+      goToAssessmentOrHome();
+    } else if (session && waveStep && !inAssessmentGroup) {
+      router.replace(assessmentPath as never);
+    } else if (session && !waveStep && inAssessmentGroup) {
+      // Defensive: if all assessments are actually done but we're still on
+      // one of these screens (e.g. stale navigation), send home.
+      router.replace("/(tabs)/home");
     }
-  }, [session, initializing, checkedPanas, panasDue, currentSegment, router]);
+  }, [session, initializing, checkedStep, waveStep, currentSegment, router]);
 }
 
 function RootStack() {

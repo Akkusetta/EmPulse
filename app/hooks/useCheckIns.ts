@@ -5,8 +5,8 @@ import type { DailyMood } from "@/data/moodHistory";
 
 export type CheckIn = {
   id: string;
-  emotion_id: number;
-  emotion_name: string;
+  emotion_id: number | null; // null for check-ins made with the D-FAW / WEMWBS screens
+  emotion_name: string | null;
   score: number;
   note: string | null;
   created_at: string;

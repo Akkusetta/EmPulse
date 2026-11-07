@@ -6,7 +6,6 @@ import { router, useFocusEffect } from "expo-router";
 import Header from "@/components/Header";
 import StreakCard from "@/components/StreakCard";
 import CheckInCard from "@/components/CheckInCard";
-import MoodChip from "@/components/MoodChip";
 import ExerciseCard from "@/components/ExerciseCard";
 import MoodChart from "@/components/MoodChart";
 import QuoteCard from "@/components/StatCard";
@@ -15,7 +14,6 @@ import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { useCheckIns } from "@/hooks/useCheckIns";
-import { EMOTIONS } from "@/data/emotions";
 import { getRecommendedIntervention } from "@/data/interventions";
 import { getQuoteForToday } from "@/data/quotes";
 
@@ -24,7 +22,6 @@ const DEFAULT_GOAL_DAYS = 30;
 export default function HomeScreen() {
   const { theme } = useTheme();
   const { user } = useAuth();
-  const [selectedEmotionId, setSelectedEmotionId] = useState<number | null>(null);
   const [displayName, setDisplayName] = useState<string>("");
   const [goalDays, setGoalDays] = useState<number>(DEFAULT_GOAL_DAYS);
 
@@ -109,39 +106,6 @@ useEffect(() => {
           />
 
           <CheckInCard hasCheckedInToday={hasCheckedInToday} />
-
-          {/* Quick mood selection */}
-          <View className="mt-7 flex-row items-center justify-between px-6">
-            <Text className="text-lg font-bold" style={{ color: theme.text }}>
-              How are you feeling?
-            </Text>
-            <Pressable onPress={() => router.push("/checkin")} hitSlop={8}>
-              <Text className="text-sm font-semibold" style={{ color: theme.secondary }}>
-                View All ›
-              </Text>
-            </Pressable>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 14 }}
-          >
-            {EMOTIONS.map((emotion) => (
-              <MoodChip
-                key={emotion.id}
-                name={emotion.name}
-                emoji={emotion.emoji}
-                color={emotion.color}
-                selected={selectedEmotionId === emotion.id}
-                onPress={() =>
-                  setSelectedEmotionId((current) =>
-                    current === emotion.id ? null : emotion.id
-                  )
-                }
-              />
-            ))}
-          </ScrollView>
 
           {/* Recommended intervention */}
           <View className="mt-7 flex-row items-center justify-between px-6">

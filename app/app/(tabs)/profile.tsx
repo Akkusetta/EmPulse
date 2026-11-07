@@ -8,6 +8,7 @@ import { useTheme } from "@/context/ThemeContext";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { useCheckIns } from "@/hooks/useCheckIns";
+import { RESEARCH_FLOW_IN_APP } from "@/constants/studyFlow";
 import Avatar from "@/components/Avatar";
 
 type ProfileRow = {
@@ -176,33 +177,35 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* Research status */}
-        <View className="mt-8 px-6">
-          <Text className="mb-3 text-sm font-semibold uppercase tracking-wide" style={{ color: theme.textSecondary }}>
-            Research participation
-          </Text>
+        {/* Research status (only while the research flow runs in the app) */}
+        {RESEARCH_FLOW_IN_APP && (
+          <View className="mt-8 px-6">
+            <Text className="mb-3 text-sm font-semibold uppercase tracking-wide" style={{ color: theme.textSecondary }}>
+              Research participation
+            </Text>
 
-          <View className="rounded-2xl border p-4" style={{ borderColor: theme.border }}>
-            <View className="flex-row items-center justify-between py-1.5">
-              <Text className="text-sm" style={{ color: theme.textSecondary }}>Consent given</Text>
-              <Text className="text-sm font-medium" style={{ color: theme.text }}>
-                {formatDate(profile?.consent_accepted_at ?? null)}
-              </Text>
-            </View>
-            <View className="flex-row items-center justify-between py-1.5">
-              <Text className="text-sm" style={{ color: theme.textSecondary }}>Baseline survey</Text>
-              <Text className="text-sm font-medium" style={{ color: theme.text }}>
-                {profile?.baseline_completed_at ? formatDate(profile.baseline_completed_at) : "Not yet"}
-              </Text>
-            </View>
-            <View className="flex-row items-center justify-between py-1.5">
-              <Text className="text-sm" style={{ color: theme.textSecondary }}>Next check-in survey</Text>
-              <Text className="text-sm font-medium" style={{ color: theme.text }}>
-                {profile?.next_retest_due_at ? formatDate(profile.next_retest_due_at) : "—"}
-              </Text>
+            <View className="rounded-2xl border p-4" style={{ borderColor: theme.border }}>
+              <View className="flex-row items-center justify-between py-1.5">
+                <Text className="text-sm" style={{ color: theme.textSecondary }}>Consent given</Text>
+                <Text className="text-sm font-medium" style={{ color: theme.text }}>
+                  {formatDate(profile?.consent_accepted_at ?? null)}
+                </Text>
+              </View>
+              <View className="flex-row items-center justify-between py-1.5">
+                <Text className="text-sm" style={{ color: theme.textSecondary }}>Baseline survey</Text>
+                <Text className="text-sm font-medium" style={{ color: theme.text }}>
+                  {profile?.baseline_completed_at ? formatDate(profile.baseline_completed_at) : "Not yet"}
+                </Text>
+              </View>
+              <View className="flex-row items-center justify-between py-1.5">
+                <Text className="text-sm" style={{ color: theme.textSecondary }}>Next check-in survey</Text>
+                <Text className="text-sm font-medium" style={{ color: theme.text }}>
+                  {profile?.next_retest_due_at ? formatDate(profile.next_retest_due_at) : "—"}
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
+        )}
 
         <Pressable
           onPress={confirmSignOut}

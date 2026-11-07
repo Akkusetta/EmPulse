@@ -52,18 +52,29 @@ export default function PanasSurveyScreen() {
 
     const wave = profile?.retest_wave ?? 0;
 
-    const { error: insertError } = await supabase.from("panas_responses").insert({
-      user_id: user.id,
-      wave,
-      answers,
-      positive_score,
-      negative_score,
+    // If a response for this wave already exists (e.g. a previous attempt's
+    // insert succeeded but the profile update after it failed), don't try
+    // to insert again — panas_responses is intentionally insert-only, with
+    // no SELECT policy either (so participants can't review past scores).
+    // This RPC only answers true/false without exposing any answer data.
+    const { data: alreadySubmitted } = await supabase.rpc("panas_wave_submitted", {
+      check_wave: wave,
     });
 
-    if (insertError) {
-      setSubmitting(false);
-      Alert.alert("Something went wrong", insertError.message);
-      return;
+    if (!alreadySubmitted) {
+      const { error: insertError } = await supabase.from("panas_responses").insert({
+        user_id: user.id,
+        wave,
+        answers,
+        positive_score,
+        negative_score,
+      });
+
+      if (insertError) {
+        setSubmitting(false);
+        Alert.alert("Something went wrong", insertError.message);
+        return;
+      }
     }
 
     const now = new Date();
@@ -79,6 +90,7 @@ export default function PanasSurveyScreen() {
         baseline_completed_at: wave === 0 ? now.toISOString() : undefined,
         retest_wave: wave + 1,
         next_retest_due_at: nextDue,
+        wave_step: null, // this wave's assessments are complete
       })
       .eq("id", user.id);
 
